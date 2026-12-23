@@ -1,13 +1,43 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTheme } from '../theme/ThemeContext';
-import { mockStudentProfile } from '../fixtures/mockData';
-import { ChevronRight } from 'lucide-react';
+import { useFapData } from '../context/FapDataContext';
+import { ChevronRight, LogOut, RefreshCw, User, Shield, Moon, Info, Building2, Calendar, Check } from 'lucide-react';
+import { CampusCode } from '../types/fap';
 
 export const ProfileScreen: React.FC = () => {
   const { isDarkMode, toggleDarkMode } = useTheme();
+  const { student, isLoggedIn, logout, openLoginModal, syncNow, isSyncing, selectCampus } = useFapData();
+
+  const [showStudentDetailModal, setShowStudentDetailModal] = useState<boolean>(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const handleLogout = () => {
+    logout();
+    showToast('Đã đăng xuất tài khoản FAP thành công!');
+  };
+
+  const campuses: { code: CampusCode; name: string }[] = [
+    { code: 'FU-HL', name: 'Hà Nội (Hòa Lạc)' },
+    { code: 'FU-HCM', name: 'TP. Hồ Chí Minh' },
+    { code: 'FU-DN', name: 'Đà Nẵng' },
+    { code: 'FU-CT', name: 'Cần Thơ' },
+    { code: 'FU-QN', name: 'Quy Nhơn' },
+  ];
 
   return (
     <div className="flex-1 px-5 pt-4 pb-6 overflow-y-auto">
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div className="fixed top-5 left-5 right-5 z-50 p-3.5 rounded-2xl bg-emerald-600 text-white text-[13px] font-bold text-center shadow-xl animate-fade-in">
+          {toastMessage}
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <h1
@@ -17,70 +47,58 @@ export const ProfileScreen: React.FC = () => {
         >
           Cá nhân
         </h1>
-        <button className="p-1 -mr-1 text-primary cursor-pointer">
-          <svg
-            className={`w-6 h-6 ${
-              isDarkMode ? 'text-white' : 'text-[#17191C]'
-            }`}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
+        <button
+          onClick={openLoginModal}
+          className="p-1 -mr-1 text-primary cursor-pointer active:scale-95 transition-transform"
+        >
+          <RefreshCw className={`w-5 h-5 text-[#F36A21] ${isSyncing ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
-      {/* User Info Header matching 05-profile.png */}
+      {/* User Info Header */}
       <div className="flex items-center space-x-4 mb-5">
         <div
-          className={`w-16 h-16 rounded-full flex items-center justify-center shrink-0 ${
-            isDarkMode ? 'bg-[#2A2D35] text-[#8E95A2]' : 'bg-[#E5E7EB] text-[#5E646F]'
+          onClick={isLoggedIn ? () => setShowStudentDetailModal(true) : openLoginModal}
+          className={`w-16 h-16 rounded-full flex items-center justify-center shrink-0 cursor-pointer border transition-transform active:scale-95 ${
+            isDarkMode ? 'bg-[#1E2025] border-[#2A2D35]' : 'bg-[#E5E7EB] border-[#EAECF0]'
           }`}
         >
-          <svg
-            className="w-8 h-8"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
+          {student?.avatarUrl ? (
+            <img
+              src={student.avatarUrl}
+              alt={student.fullName}
+              className="w-full h-full rounded-full object-cover"
+            />
+          ) : (
+            <User className="w-8 h-8 text-[#F36A21]" />
+          )}
         </div>
-        <div>
+        <div className="flex-1">
           <h2
             className={`text-[18px] font-bold tracking-tight ${
               isDarkMode ? 'text-white' : 'text-[#17191C]'
             }`}
           >
-            {mockStudentProfile.fullName}
+            {isLoggedIn ? student?.fullName : 'Chưa đăng nhập'}
           </h2>
           <p
             className={`text-[14px] mt-0.5 ${
               isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
             }`}
           >
-            {mockStudentProfile.studentId}
+            {isLoggedIn ? student?.rollNumber : 'Chạm để kết nối cổng FAP'}
           </p>
           <p
             className={`text-[13px] mt-0.5 ${
               isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
             }`}
           >
-            {mockStudentProfile.major}
+            {isLoggedIn ? student?.major : 'Đại học FPT'}
           </p>
         </div>
       </div>
 
-      {/* Two-Column Info Card matching 05-profile.png */}
+      {/* Two-Column Info Card */}
       <div
         className={`p-4 rounded-2xl border mb-5 flex transition-colors shadow-sm ${
           isDarkMode
@@ -101,33 +119,37 @@ export const ProfileScreen: React.FC = () => {
               isDarkMode ? 'text-white' : 'text-[#17191C]'
             }`}
           >
-            {mockStudentProfile.semester}
+            {student?.currentTerm || 'Chưa cập nhật'}
           </p>
         </div>
+
         <div
           className={`w-[1px] my-0.5 mx-4 ${
             isDarkMode ? 'bg-[#2A2D35]' : 'bg-[#EAECF0]'
           }`}
         />
-        <div className="flex-1">
+
+        <div
+          onClick={openLoginModal}
+          className="flex-1 cursor-pointer active:opacity-80"
+        >
           <span
             className={`text-[12px] font-medium block ${
               isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
             }`}
           >
-            Cơ sở
+            Cơ sở đào tạo
           </span>
           <p
-            className={`text-[15px] font-bold mt-1 ${
-              isDarkMode ? 'text-white' : 'text-[#17191C]'
-            }`}
+            className={`text-[15px] font-bold mt-1 text-[#F36A21] flex items-center justify-between`}
           >
-            {mockStudentProfile.campus}
+            <span>{student?.campus || 'Chọn cơ sở'}</span>
+            <ChevronRight className="w-4 h-4 ml-1 opacity-70" />
           </p>
         </div>
       </div>
 
-      {/* Unified Menu List Card with dividers matching 05-profile.png */}
+      {/* Unified Menu List Card with dividers */}
       <div
         className={`rounded-2xl border transition-colors shadow-sm divide-y overflow-hidden mb-5 ${
           isDarkMode
@@ -136,22 +158,22 @@ export const ProfileScreen: React.FC = () => {
         }`}
       >
         {/* Row 1: Hồ sơ sinh viên */}
-        <div className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5">
+        <div
+          onClick={() => {
+            if (isLoggedIn) {
+              setShowStudentDetailModal(true);
+            } else {
+              openLoginModal();
+            }
+          }}
+          className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 active:bg-black/10"
+        >
           <div className="flex items-center space-x-3.5">
-            <svg
+            <User
               className={`w-5 h-5 shrink-0 ${
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
+            />
             <span
               className={`text-[15px] font-bold ${
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
@@ -167,30 +189,31 @@ export const ProfileScreen: React.FC = () => {
           />
         </div>
 
-        {/* Row 2: Bảo mật & quyền riêng tư */}
-        <div className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5">
+        {/* Row 2: Đồng bộ cổng FAP */}
+        <div
+          onClick={openLoginModal}
+          className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 active:bg-black/10"
+        >
           <div className="flex items-center space-x-3.5">
-            <svg
-              className={`w-5 h-5 shrink-0 ${
-                isDarkMode ? 'text-white' : 'text-[#17191C]'
-              }`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-            <span
-              className={`text-[15px] font-bold ${
-                isDarkMode ? 'text-white' : 'text-[#17191C]'
-              }`}
-            >
-              Bảo mật & quyền riêng tư
-            </span>
+            <RefreshCw
+              className={`w-5 h-5 shrink-0 text-[#F36A21] ${isSyncing ? 'animate-spin' : ''}`}
+            />
+            <div>
+              <span
+                className={`text-[15px] font-bold block ${
+                  isDarkMode ? 'text-white' : 'text-[#17191C]'
+                }`}
+              >
+                Đồng bộ tài khoản FAP
+              </span>
+              <span
+                className={`text-[12px] ${
+                  isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                }`}
+              >
+                {isLoggedIn ? 'Kết nối lại hoặc đổi tài khoản' : 'Đăng nhập để kéo lịch học thật'}
+              </span>
+            </div>
           </div>
           <ChevronRight
             className={`w-5 h-5 shrink-0 ${
@@ -205,19 +228,11 @@ export const ProfileScreen: React.FC = () => {
           className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5"
         >
           <div className="flex items-center space-x-3.5">
-            <svg
+            <Moon
               className={`w-5 h-5 shrink-0 ${
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-            </svg>
+            />
             <span
               className={`text-[15px] font-bold ${
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
@@ -226,7 +241,6 @@ export const ProfileScreen: React.FC = () => {
               Giao diện tối
             </span>
           </div>
-          {/* iOS-style Switch matching 05-profile.png */}
           <div
             className={`w-12 h-7 rounded-full p-0.5 transition-colors duration-200 ease-in-out ${
               isDarkMode ? 'bg-[#F36A21]' : 'bg-[#D0D5DD]'
@@ -241,30 +255,32 @@ export const ProfileScreen: React.FC = () => {
         </div>
 
         {/* Row 4: Trợ giúp & phiên bản */}
-        <div className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5">
+        <div
+          onClick={() => showToast('Phiên bản myFAP v2.0.7 (Chính thức - Rebuilt)')}
+          className="p-4 flex items-center justify-between cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+        >
           <div className="flex items-center space-x-3.5">
-            <svg
+            <Info
               className={`w-5 h-5 shrink-0 ${
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16v-4" />
-              <path d="M12 8h.01" />
-            </svg>
-            <span
-              className={`text-[15px] font-bold ${
-                isDarkMode ? 'text-white' : 'text-[#17191C]'
-              }`}
-            >
-              Trợ giúp & phiên bản
-            </span>
+            />
+            <div>
+              <span
+                className={`text-[15px] font-bold block ${
+                  isDarkMode ? 'text-white' : 'text-[#17191C]'
+                }`}
+              >
+                Trợ giúp & phiên bản
+              </span>
+              <span
+                className={`text-[12px] ${
+                  isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                }`}
+              >
+                myFAP v2.0.7
+              </span>
+            </div>
           </div>
           <ChevronRight
             className={`w-5 h-5 shrink-0 ${
@@ -274,31 +290,80 @@ export const ProfileScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Đăng xuất Row matching 05-profile.png (left-aligned) */}
+      {/* Đăng xuất Row */}
       <div
-        className={`p-4 rounded-2xl border transition-colors flex items-center cursor-pointer shadow-sm active:opacity-80 ${
+        onClick={handleLogout}
+        className={`p-4 rounded-2xl border transition-colors flex items-center cursor-pointer shadow-sm active:scale-[0.98] ${
           isDarkMode
             ? 'bg-[#1E2025] border-[#2A2D35]'
             : 'bg-white border-[#EAECF0]'
         }`}
       >
-        <svg
-          className="w-5 h-5 text-[#F36A21] shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-          <polyline points="16 17 21 12 16 7" />
-          <line x1="21" y1="12" x2="9" y2="12" />
-        </svg>
+        <LogOut className="w-5 h-5 text-[#F36A21] shrink-0" />
         <span className="text-[15px] font-bold text-[#F36A21] ml-3.5">
-          Đăng xuất
+          {isLoggedIn ? 'Đăng xuất tài khoản' : 'Xóa toàn bộ bộ nhớ tạm'}
         </span>
       </div>
+
+      {/* Student Detail Modal */}
+      {showStudentDetailModal && student && (
+        <div
+          onClick={() => setShowStudentDetailModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-[360px] rounded-3xl border p-5 space-y-4 shadow-2xl ${
+              isDarkMode
+                ? 'bg-[#1E2025] border-[#2A2D35] text-white'
+                : 'bg-white border-[#EAECF0] text-[#17191C]'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b pb-3 border-[#EAECF0] dark:border-[#2A2D35]">
+              <h3 className="text-[17px] font-bold">Thẻ sinh viên điện tử</h3>
+              <button
+                onClick={() => setShowStudentDetailModal(false)}
+                className="text-[#F36A21] font-bold text-[14px]"
+              >
+                Đóng
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-[13px]">
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Họ và tên:</span>
+                <span className="font-bold">{student.fullName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Mã số SV (Roll):</span>
+                <span className="font-bold text-[#F36A21]">{student.rollNumber}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Tên tài khoản (Member):</span>
+                <span className="font-bold">{student.memberCode}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Email trường:</span>
+                <span className="font-semibold">{student.email}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Ngành học:</span>
+                <span className="font-semibold">{student.major}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Khóa đào tạo:</span>
+                <span className="font-semibold">{student.curriculum}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className={isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'}>Số dư ví FAP:</span>
+                <span className="font-bold text-emerald-500">
+                  {student.balance ? `${student.balance.toLocaleString('vi-VN')} VNĐ` : '0 VNĐ'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

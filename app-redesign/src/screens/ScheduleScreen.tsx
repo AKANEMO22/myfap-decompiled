@@ -1,29 +1,117 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTheme } from '../theme/ThemeContext';
-import { mockScheduleDays, mockMondayClasses, mockExamList } from '../fixtures/mockData';
+import { useFapData } from '../context/FapDataContext';
+import { CheckCircle2, Clock, AlertCircle, Calendar, RefreshCw } from 'lucide-react';
 
 export const ScheduleScreen: React.FC = () => {
   const { isDarkMode } = useTheme();
+  const { schedule, exams, student, activeSubTab, setActiveSubTab, isSyncing, syncNow, openLoginModal, isLoggedIn } = useFapData();
+
   const [scheduleType, setScheduleType] = useState<'class' | 'exam'>('class');
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0);
 
+  useEffect(() => {
+    if (activeSubTab === 'exam') {
+      setScheduleType('exam');
+    } else if (activeSubTab === 'class') {
+      setScheduleType('class');
+    }
+  }, [activeSubTab]);
+
+  // Dynamically calculate the 7 days of the current week (T2 to CN)
+  const today = new Date();
+  const currentDayOfWeek = today.getDay(); // 0 is Sunday, 1 is Monday...
+  const mondayOffset = currentDayOfWeek === 0 ? -6 : 1 - currentDayOfWeek;
+  const mondayDate = new Date(today);
+  mondayDate.setDate(today.getDate() + mondayOffset);
+
+  const dayLabels = [
+    { label: 'T2', engName: 'Monday', fullLabel: 'Thứ Hai' },
+    { label: 'T3', engName: 'Tuesday', fullLabel: 'Thứ Ba' },
+    { label: 'T4', engName: 'Wednesday', fullLabel: 'Thứ Tư' },
+    { label: 'T5', engName: 'Thursday', fullLabel: 'Thứ Năm' },
+    { label: 'T6', engName: 'Friday', fullLabel: 'Thứ Sáu' },
+    { label: 'T7', engName: 'Saturday', fullLabel: 'Thứ Bảy' },
+    { label: 'CN', engName: 'Sunday', fullLabel: 'Chủ Nhật' },
+  ];
+
+  const weekDays = dayLabels.map((d, index) => {
+    const targetDate = new Date(mondayDate);
+    targetDate.setDate(mondayDate.getDate() + index);
+    const dayNumber = targetDate.getDate().toString();
+    const isoDate = targetDate.toISOString().split('T')[0];
+    const isToday = targetDate.toDateString() === today.toDateString();
+    const fullDate = `${d.fullLabel}, ${targetDate.getDate().toString().padStart(2, '0')}/${(
+      targetDate.getMonth() + 1
+    )
+      .toString()
+      .padStart(2, '0')}`;
+
+    return {
+      dayOfWeek: d.label,
+      dayNumber,
+      fullDate,
+      isToday,
+      isoDate,
+      engName: d.engName,
+    };
+  });
+
+  // Set default selected day to today on mount
+  useEffect(() => {
+    const todayIndex = weekDays.findIndex((w) => w.isToday);
+    if (todayIndex >= 0) {
+      setSelectedDayIndex(todayIndex);
+    }
+  }, []);
+
+  const selectedDay = weekDays[selectedDayIndex] || weekDays[0];
+
+  // Filter slots for selected day: match by isoDate or by dayOfWeek name
+  const daySlots = schedule.filter((s) => {
+    if (s.date && s.date === selectedDay.isoDate) return true;
+    if (s.dayOfWeek && s.dayOfWeek.toLowerCase() === selectedDay.engName.toLowerCase()) return true;
+    return false;
+  });
+
   return (
     <div className="flex-1 px-5 pt-4 pb-6 overflow-y-auto">
-      {/* Screen Title */}
-      <div className="mb-4">
-        <h1
-          className={`text-[26px] font-bold tracking-tight leading-tight ${
-            isDarkMode ? 'text-white' : 'text-[#17191C]'
-          }`}
+      {/* Screen Title & Quick Sync */}
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h1
+            className={`text-[26px] font-bold tracking-tight leading-tight ${
+              isDarkMode ? 'text-white' : 'text-[#17191C]'
+            }`}
+          >
+            Lịch
+          </h1>
+          <p
+            className={`text-[12px] mt-0.5 ${
+              isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+            }`}
+          >
+            {student?.currentTerm || 'Lịch biểu FAP'}
+          </p>
+        </div>
+
+        <button
+          onClick={() => (isLoggedIn ? syncNow() : openLoginModal())}
+          disabled={isSyncing}
+          className="p-2 rounded-xl border border-[#F36A21]/30 text-[#F36A21] bg-[#F36A21]/10 active:scale-95 transition-transform"
+          title="Làm mới lịch"
         >
-          Lịch
-        </h1>
+          <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+        </button>
       </div>
 
       {/* Underline Selector: Lịch học / Lịch thi */}
       <div className="flex border-b border-[#EAECF0] dark:border-[#2A2D35] mb-5">
         <button
-          onClick={() => setScheduleType('class')}
+          onClick={() => {
+            setScheduleType('class');
+            setActiveSubTab('class');
+          }}
           className={`flex-1 pb-3 text-[15px] font-semibold text-center transition-colors relative ${
             scheduleType === 'class'
               ? 'text-[#F36A21]'
@@ -32,13 +120,16 @@ export const ScheduleScreen: React.FC = () => {
               : 'text-[#5E646F]'
           }`}
         >
-          Lịch học
+          Lịch học ({schedule.length})
           {scheduleType === 'class' && (
             <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#F36A21] rounded-full" />
           )}
         </button>
         <button
-          onClick={() => setScheduleType('exam')}
+          onClick={() => {
+            setScheduleType('exam');
+            setActiveSubTab('exam');
+          }}
           className={`flex-1 pb-3 text-[15px] font-semibold text-center transition-colors relative ${
             scheduleType === 'exam'
               ? 'text-[#F36A21]'
@@ -47,7 +138,7 @@ export const ScheduleScreen: React.FC = () => {
               : 'text-[#5E646F]'
           }`}
         >
-          Lịch thi
+          Lịch thi ({exams.length})
           {scheduleType === 'exam' && (
             <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#F36A21] rounded-full" />
           )}
@@ -58,7 +149,7 @@ export const ScheduleScreen: React.FC = () => {
         <>
           {/* Weekday Strip: T2 - CN */}
           <div className="flex justify-between items-center mb-6">
-            {mockScheduleDays.map((day, idx) => {
+            {weekDays.map((day, idx) => {
               const isSelected = selectedDayIndex === idx;
               return (
                 <button
@@ -94,97 +185,114 @@ export const ScheduleScreen: React.FC = () => {
           </div>
 
           {/* Day Heading */}
-          <div className="mb-3.5">
+          <div className="mb-3.5 flex items-center justify-between">
             <h2
               className={`text-[17px] font-bold ${
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
             >
-              {mockScheduleDays[selectedDayIndex].fullDate}
+              {selectedDay.fullDate}
             </h2>
+            <span
+              className={`text-[12px] font-semibold px-2 py-0.5 rounded-full ${
+                daySlots.length > 0
+                  ? 'bg-[#F36A21]/15 text-[#F36A21]'
+                  : isDarkMode
+                  ? 'bg-[#2A2D35] text-[#8E95A2]'
+                  : 'bg-[#F2F4F7] text-[#5E646F]'
+              }`}
+            >
+              {daySlots.length} ca học
+            </span>
           </div>
 
-          {/* Single Stacked White Schedule Card with dividers matching 02-schedule.png */}
-          <div
-            className={`rounded-2xl border transition-colors shadow-sm divide-y overflow-hidden ${
-              isDarkMode
-                ? 'bg-[#1E2025] border-[#2A2D35] divide-[#2A2D35]'
-                : 'bg-white border-[#EAECF0] divide-[#F0F2F5]'
-            }`}
-          >
-            {mockMondayClasses.map((item) => (
-              <div
-                key={item.id}
-                className="p-4 flex items-center justify-between"
-              >
-                <div>
-                  <span
-                    className={`text-[12px] block ${
-                      item.status === 'upcoming'
-                        ? 'font-bold text-[#17191C] dark:text-white'
-                        : isDarkMode
-                        ? 'text-[#8E95A2]'
-                        : 'text-[#5E646F]'
-                    }`}
-                  >
-                    {item.time}
-                  </span>
-                  <h3
-                    className={`text-[15px] font-bold mt-0.5 ${
-                      isDarkMode ? 'text-white' : 'text-[#17191C]'
-                    }`}
-                  >
-                    {item.courseName}
-                  </h3>
-                  <p
-                    className={`text-[13px] mt-0.5 ${
-                      isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
-                    }`}
-                  >
-                    {item.room}
-                  </p>
-                </div>
-
-                {/* Right Status Indicator */}
-                <div className="shrink-0">
-                  {item.status === 'completed' && (
-                    <div
-                      className={`w-6 h-6 rounded-full border flex items-center justify-center ${
-                        isDarkMode
-                          ? 'border-[#8E95A2] text-[#8E95A2]'
-                          : 'border-[#A0A5B1] text-[#A0A5B1]'
+          {/* Schedule List */}
+          {daySlots.length > 0 ? (
+            <div
+              className={`rounded-2xl border transition-colors shadow-sm divide-y overflow-hidden ${
+                isDarkMode
+                  ? 'bg-[#1E2025] border-[#2A2D35] divide-[#2A2D35]'
+                  : 'bg-white border-[#EAECF0] divide-[#F0F2F5]'
+              }`}
+            >
+              {daySlots.map((item, idx) => (
+                <div key={item.id || idx} className="p-4 flex items-center justify-between">
+                  <div className="flex-1 pr-3">
+                    <span
+                      className={`text-[12px] block ${
+                        item.attendance === 'future'
+                          ? 'font-bold text-[#F36A21]'
+                          : isDarkMode
+                          ? 'text-[#8E95A2]'
+                          : 'text-[#5E646F]'
                       }`}
                     >
-                      <svg
-                        className="w-3.5 h-3.5"
-                        viewBox="0 0 12 12"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <polyline points="2.5 6 5 8.5 9.5 3.5" />
-                      </svg>
-                    </div>
-                  )}
-                  {item.status === 'upcoming' && (
-                    <div className="w-6 h-6 rounded-full border-2 border-[#F36A21]" />
-                  )}
-                  {item.status === 'future' && (
-                    <div
-                      className={`w-6 h-6 rounded-full border-2 ${
-                        isDarkMode ? 'border-[#3A3D45]' : 'border-[#D0D5DD]'
+                      Slot {item.slot} ({item.timeRange})
+                    </span>
+                    <h3
+                      className={`text-[15px] font-bold mt-0.5 ${
+                        isDarkMode ? 'text-white' : 'text-[#17191C]'
                       }`}
-                    />
-                  )}
+                    >
+                      {item.subjectCode} - {item.subjectName}
+                    </h3>
+                    <p
+                      className={`text-[13px] mt-0.5 ${
+                        isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                      }`}
+                    >
+                      Phòng: <strong className="text-[#F36A21]">{item.room}</strong> · {item.className} · GV: {item.lecturerCode}
+                    </p>
+                  </div>
+
+                  {/* Right Status Indicator */}
+                  <div className="shrink-0">
+                    {item.attendance === 'present' ? (
+                      <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center space-x-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Có mặt</span>
+                      </span>
+                    ) : item.attendance === 'absent' ? (
+                      <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-rose-500/15 text-rose-500 flex items-center space-x-1">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        <span>Vắng</span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-amber-500/15 text-amber-500 flex items-center space-x-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Chưa học</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div
+              className={`p-8 rounded-2xl border text-center space-y-2 ${
+                isDarkMode ? 'bg-[#1E2025] border-[#2A2D35]' : 'bg-white border-[#EAECF0]'
+              }`}
+            >
+              <Calendar className="w-8 h-8 text-[#F36A21] mx-auto opacity-70" />
+              <p
+                className={`text-[15px] font-bold ${
+                  isDarkMode ? 'text-white' : 'text-[#17191C]'
+                }`}
+              >
+                Không có ca học vào ngày này
+              </p>
+              <p
+                className={`text-[12px] ${
+                  isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                }`}
+              >
+                Chọn ngày khác trên thanh thứ trong tuần để xem lịch.
+              </p>
+            </div>
+          )}
         </>
       ) : (
-        /* Lịch thi List: Grouped by actual exam session */
+        /* Lịch thi List */
         <div className="space-y-4">
           <div className="mb-2">
             <h2
@@ -192,48 +300,74 @@ export const ScheduleScreen: React.FC = () => {
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
             >
-              Lịch thi học kỳ Fall 2026
+              Lịch thi {student?.currentTerm ? `học kỳ ${student.currentTerm}` : ''}
             </h2>
           </div>
-          {mockExamList.map((exam) => (
-            <div
-              key={exam.id}
-              className={`p-4 rounded-2xl border transition-colors shadow-sm ${
-                isDarkMode
-                  ? 'bg-[#1E2025] border-[#2A2D35]'
-                  : 'bg-white border-[#EAECF0]'
-              }`}
-            >
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-[13px] font-bold text-[#F36A21]">
-                  {exam.date} · {exam.time}
-                </span>
-                <span
-                  className={`text-[12px] font-semibold px-2 py-0.5 rounded-md ${
-                    isDarkMode
-                      ? 'bg-[#2A2D35] text-white'
-                      : 'bg-[#F8F9FA] text-[#17191C]'
+
+          {exams.length > 0 ? (
+            exams.map((exam, idx) => (
+              <div
+                key={exam.id || idx}
+                className={`p-4 rounded-2xl border transition-colors shadow-sm ${
+                  isDarkMode
+                    ? 'bg-[#1E2025] border-[#2A2D35]'
+                    : 'bg-white border-[#EAECF0]'
+                }`}
+              >
+                <div className="flex justify-between items-start mb-2">
+                  <span className="text-[13px] font-bold text-[#F36A21]">
+                    {exam.date} · {exam.time}
+                  </span>
+                  <span
+                    className={`text-[12px] font-semibold px-2 py-0.5 rounded-md ${
+                      isDarkMode
+                        ? 'bg-[#2A2D35] text-white'
+                        : 'bg-[#F8F9FA] text-[#17191C]'
+                    }`}
+                  >
+                    Ghế (SBD): {exam.seatNumber}
+                  </span>
+                </div>
+                <h3
+                  className={`text-[16px] font-bold ${
+                    isDarkMode ? 'text-white' : 'text-[#17191C]'
                   }`}
                 >
-                  Ghế: {exam.seatNumber}
-                </span>
+                  {exam.subjectCode} - {exam.subjectName}
+                </h3>
+                <p
+                  className={`text-[13px] mt-1 ${
+                    isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                  }`}
+                >
+                  Phòng thi: <strong className="text-[#F36A21]">{exam.room}</strong> · Hình thức:{' '}
+                  {exam.examType || 'FE (Tập trung)'}
+                </p>
               </div>
-              <h3
-                className={`text-[16px] font-bold ${
+            ))
+          ) : (
+            <div
+              className={`p-8 rounded-2xl border text-center space-y-2 ${
+                isDarkMode ? 'bg-[#1E2025] border-[#2A2D35]' : 'bg-white border-[#EAECF0]'
+              }`}
+            >
+              <Calendar className="w-8 h-8 text-[#F36A21] mx-auto opacity-70" />
+              <p
+                className={`text-[15px] font-bold ${
                   isDarkMode ? 'text-white' : 'text-[#17191C]'
                 }`}
               >
-                {exam.courseName}
-              </h3>
+                Chưa có lịch thi chính thức
+              </p>
               <p
-                className={`text-[13px] mt-1 ${
+                className={`text-[12px] ${
                   isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
                 }`}
               >
-                Phòng thi: {exam.room} · Hình thức: Tập trung (EOS)
+                Lịch thi sẽ được cập nhật khi phòng Khảo thí công bố.
               </p>
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>

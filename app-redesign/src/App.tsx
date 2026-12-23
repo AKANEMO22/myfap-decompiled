@@ -1,16 +1,23 @@
 import React from 'react';
 import { ThemeProvider, useTheme } from './theme/ThemeContext';
-import { StatusBar } from './components/StatusBar';
+import { FapDataProvider, useFapData } from './context/FapDataContext';
 import { BottomNav } from './components/BottomNav';
-import { HomeIndicator } from './components/HomeIndicator';
 import { HomeScreen } from './screens/HomeScreen';
 import { ScheduleScreen } from './screens/ScheduleScreen';
 import { AcademicsScreen } from './screens/AcademicsScreen';
 import { ServicesScreen } from './screens/ServicesScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
+import { LoginScreen } from './screens/LoginScreen';
 
 const MainApp: React.FC = () => {
   const { activeTab, isDarkMode } = useTheme();
+  const { isLoggedIn } = useFapData();
+
+  // If not authenticated, the app MUST show the Login Screen first!
+  // User cannot enter the app tabs until they have successfully logged in.
+  if (!isLoggedIn) {
+    return <LoginScreen />;
+  }
 
   return (
     <div
@@ -20,16 +27,14 @@ const MainApp: React.FC = () => {
     >
       {/* Mobile Frame Container */}
       <div
-        className={`w-full max-w-[390px] sm:max-w-[412px] h-[100dvh] sm:h-[844px] flex flex-col justify-between border-0 sm:border sm:rounded-[40px] overflow-hidden sm:shadow-2xl transition-colors duration-200 ${
+        className={`w-full max-w-[390px] sm:max-w-[412px] h-[100dvh] sm:h-[844px] flex flex-col justify-between border-0 sm:border sm:rounded-[40px] overflow-hidden sm:shadow-2xl transition-colors duration-200 relative ${
           isDarkMode
             ? 'bg-[#121316] text-[#F3F4F6] border-[#2A2D35]'
             : 'bg-[#F8F9FA] text-[#17191C] border-[#EAECF0]'
         }`}
       >
-        {/* Status Bar */}
-        <header className="shrink-0 pt-1">
-          <StatusBar />
-        </header>
+        {/* Safe Area Top Padding */}
+        <header className="shrink-0 h-2" />
 
         {/* Dynamic Screen Area */}
         <main className="flex-1 flex flex-col overflow-hidden relative">
@@ -40,10 +45,9 @@ const MainApp: React.FC = () => {
           {activeTab === 'profile' && <ProfileScreen />}
         </main>
 
-        {/* Persistent Bottom Navigation & Home Indicator */}
-        <footer className="shrink-0 flex flex-col">
+        {/* Persistent Bottom Navigation */}
+        <footer className="shrink-0 flex flex-col pb-1">
           <BottomNav />
-          <HomeIndicator />
         </footer>
       </div>
     </div>
@@ -53,7 +57,9 @@ const MainApp: React.FC = () => {
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
-      <MainApp />
+      <FapDataProvider>
+        <MainApp />
+      </FapDataProvider>
     </ThemeProvider>
   );
 };

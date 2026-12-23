@@ -1,46 +1,169 @@
 import React from 'react';
 import { useTheme } from '../theme/ThemeContext';
-import { mockTodayClasses } from '../fixtures/mockData';
-import { Bell, ChevronRight, Calendar } from 'lucide-react';
+import { useFapData } from '../context/FapDataContext';
+import { Bell, ChevronRight, Calendar, RefreshCw, LogIn, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
 
 export const HomeScreen: React.FC = () => {
   const { isDarkMode, setActiveTab } = useTheme();
+  const {
+    student,
+    schedule,
+    attendance,
+    exams,
+    isLoggedIn,
+    isSyncing,
+    syncNow,
+    openLoginModal,
+    setActiveSubTab,
+  } = useFapData();
+
+  // Current date formatted in Vietnamese
+  const todayDateStr = new Intl.DateTimeFormat('vi-VN', {
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date());
+
+  // Determine today's day name (Monday, Tuesday, etc.)
+  const dayIndex = new Date().getDay(); // 0 is Sunday, 1 is Monday...
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const todayDayName = dayNames[dayIndex];
+  const todayIso = new Date().toISOString().split('T')[0];
+
+  // Filter today's classes
+  const todaySlots = schedule.filter(
+    (s) => s.date === todayIso || s.dayOfWeek.toLowerCase() === todayDayName.toLowerCase()
+  );
+
+  // Next slot: find future slot or fallback to first today slot or first overall slot
+  const nextSlot =
+    todaySlots.find((s) => s.attendance === 'future') || todaySlots[0] || schedule[0];
+
+  // Next exam
+  const nextExam = exams[0];
+
+  const handleSyncClick = async () => {
+    if (!isLoggedIn) {
+      openLoginModal();
+    } else {
+      await syncNow();
+    }
+  };
 
   return (
     <div className="flex-1 px-5 pt-4 pb-6 overflow-y-auto">
       <div>
-        {/* Header */}
+        {/* Top Student Bar / Header */}
         <div className="flex items-start justify-between mb-5">
-          <div>
-            <h1
-              className={`text-[26px] font-bold tracking-tight leading-tight ${
-                isDarkMode ? 'text-white' : 'text-[#17191C]'
+          <div className="flex items-center space-x-3">
+            <div
+              onClick={openLoginModal}
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center cursor-pointer border transition-transform active:scale-95 ${
+                isDarkMode
+                  ? 'bg-[#1E2025] border-[#2A2D35] text-white'
+                  : 'bg-white border-[#EAECF0] text-[#17191C]'
               }`}
             >
-              Hôm nay
-            </h1>
-            <p
-              className={`text-[13px] mt-0.5 ${
-                isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
-              }`}
-            >
-              Thứ Hai, 16/11/2026
-            </p>
+              {student?.avatarUrl ? (
+                <img
+                  src={student.avatarUrl}
+                  alt={student.fullName}
+                  className="w-full h-full rounded-2xl object-cover"
+                />
+              ) : (
+                <span className="text-[14px] font-bold text-[#F36A21]">
+                  {student?.fullName ? student.fullName.slice(0, 2).toUpperCase() : 'FAP'}
+                </span>
+              )}
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h1
+                  className={`text-[18px] font-bold tracking-tight leading-tight ${
+                    isDarkMode ? 'text-white' : 'text-[#17191C]'
+                  }`}
+                >
+                  {isLoggedIn ? student?.fullName : 'Chào bạn!'}
+                </h1>
+                {isLoggedIn && student?.rollNumber && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F36A21]/15 text-[#F36A21]">
+                    {student.rollNumber}
+                  </span>
+                )}
+              </div>
+              <p
+                className={`text-[12px] mt-0.5 capitalize ${
+                  isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                }`}
+              >
+                {isLoggedIn
+                  ? [student?.campus, student?.currentTerm].filter(Boolean).join(' • ') || 'Đã kết nối FAP'
+                  : todayDateStr}
+              </p>
+            </div>
           </div>
-          <div className="relative p-1.5 -mr-1 cursor-pointer">
-            <Bell
-              className={`w-6 h-6 stroke-[1.8] ${
-                isDarkMode ? 'text-white' : 'text-[#17191C]'
-              }`}
-            />
-            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-[#F36A21] rounded-full border border-white dark:border-[#121316]" />
+
+          {/* Sync / Login Action Button */}
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={handleSyncClick}
+              disabled={isSyncing}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full border border-[#F36A21]/30 bg-[#F36A21]/10 text-[#F36A21] text-[12px] font-bold active:scale-95 transition-all shadow-sm"
+              title="Đồng bộ dữ liệu FAP thật"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Đang tải...' : isLoggedIn ? 'Đồng bộ' : 'Đăng nhập'}</span>
+            </button>
+
+            <div
+              onClick={() => setActiveTab('services')}
+              className="relative p-1.5 -mr-1 cursor-pointer"
+            >
+              <Bell
+                className={`w-5 h-5 stroke-[1.8] ${
+                  isDarkMode ? 'text-white' : 'text-[#17191C]'
+                }`}
+              />
+              {exams.length > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-[#F36A21] rounded-full border border-white dark:border-[#121316]" />
+              )}
+            </div>
           </div>
         </div>
 
+        {/* Not Logged In Banner */}
+        {!isLoggedIn && (
+          <div
+            onClick={openLoginModal}
+            className="mb-5 p-3.5 rounded-2xl bg-gradient-to-r from-[#F36A21]/15 to-amber-500/10 border border-[#F36A21]/30 flex items-center justify-between cursor-pointer active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center space-x-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#F36A21] text-white flex items-center justify-center shrink-0">
+                <LogIn className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-[13px] font-bold text-[#F36A21]">Chưa kết nối cổng FAP</h4>
+                <p
+                  className={`text-[11px] ${
+                    isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                  }`}
+                >
+                  Chạm để đăng nhập tài khoản / cookie lấy dữ liệu thật
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#F36A21]" />
+          </div>
+        )}
+
         {/* Lớp tiếp theo Card */}
         <div
-          onClick={() => setActiveTab('schedule')}
-          className={`relative overflow-hidden rounded-2xl border transition-colors mb-6 shadow-sm cursor-pointer ${
+          onClick={() => {
+            setActiveTab('schedule');
+            setActiveSubTab('class');
+          }}
+          className={`relative overflow-hidden rounded-2xl border transition-colors mb-6 shadow-sm cursor-pointer active:scale-[0.99] ${
             isDarkMode
               ? 'bg-[#1E2025] border-[#2A2D35]'
               : 'bg-white border-[#EAECF0]'
@@ -51,14 +174,13 @@ export const HomeScreen: React.FC = () => {
 
           <div className="pl-6 pr-4 py-3.5 flex items-center justify-between">
             <div className="flex items-center space-x-3.5">
-              {/* Graduation Cap outline icon without box wrapper matching 01-home.png & 06-dark-home-preview.png */}
               <div
                 className={`shrink-0 ${
                   isDarkMode ? 'text-white' : 'text-[#17191C]'
                 }`}
               >
                 <svg
-                  className="w-6 h-6"
+                  className="w-6 h-6 text-[#F36A21]"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -76,21 +198,25 @@ export const HomeScreen: React.FC = () => {
                     isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
                   }`}
                 >
-                  Lớp tiếp theo
+                  {nextSlot ? `Ca học tiếp theo · Slot ${nextSlot.slot}` : 'Ca học tiếp theo'}
                 </span>
                 <h2
-                  className={`text-[17px] font-bold tracking-tight mt-0.5 ${
+                  className={`text-[16px] font-bold tracking-tight mt-0.5 line-clamp-1 ${
                     isDarkMode ? 'text-white' : 'text-[#17191C]'
                   }`}
                 >
-                  Thống kê ứng dụng
+                  {nextSlot
+                    ? `${nextSlot.subjectCode} - ${nextSlot.subjectName}`
+                    : 'Hôm nay không có ca học'}
                 </h2>
                 <p
-                  className={`text-[13px] mt-0.5 ${
+                  className={`text-[12px] mt-0.5 ${
                     isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
                   }`}
                 >
-                  09:10 – 11:30 · BE-203
+                  {nextSlot
+                    ? `${nextSlot.timeRange} · ${nextSlot.room} (GV: ${nextSlot.lecturerCode || 'FPTU'})`
+                    : 'Chạm để xem toàn bộ lịch tuần'}
                 </p>
               </div>
             </div>
@@ -110,10 +236,13 @@ export const HomeScreen: React.FC = () => {
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
             >
-              Lịch hôm nay
+              Lịch hôm nay ({todaySlots.length} ca)
             </h3>
             <button
-              onClick={() => setActiveTab('schedule')}
+              onClick={() => {
+                setActiveTab('schedule');
+                setActiveSubTab('class');
+              }}
               className={`text-[13px] font-normal flex items-center space-x-0.5 transition-colors hover:text-[#F36A21] ${
                 isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
               }`}
@@ -124,95 +253,117 @@ export const HomeScreen: React.FC = () => {
           </div>
 
           {/* Timeline */}
-          <div className="relative pl-7 space-y-6">
-            {/* Vertical connecting line between centers of timeline markers */}
-            <div
-              className={`absolute left-[5px] top-3 bottom-6 w-[2px] ${
-                isDarkMode ? 'bg-[#2A2D35]' : 'bg-[#EAECF0]'
-              }`}
-            />
+          {todaySlots.length > 0 ? (
+            <div className="relative pl-7 space-y-6">
+              <div
+                className={`absolute left-[5px] top-3 bottom-6 w-[2px] ${
+                  isDarkMode ? 'bg-[#2A2D35]' : 'bg-[#EAECF0]'
+                }`}
+              />
 
-            {mockTodayClasses.map((item, idx) => (
-              <div key={item.id} className="relative flex items-start justify-between">
-                {/* Timeline node */}
-                <div className="absolute -left-[27px] top-1">
-                  {idx === 0 ? (
-                    <div
-                      className={`w-3.5 h-3.5 rounded-full border-2 ${
-                        isDarkMode
-                          ? 'border-[#8E95A2] bg-[#121316]'
-                          : 'border-[#C4C8D0] bg-[#F8F9FA]'
-                      }`}
-                    />
-                  ) : (
-                    <div className="w-3.5 h-3.5 rounded-full border-2 border-[#F36A21] bg-[#F8F9FA] dark:bg-[#121316]" />
-                  )}
-                </div>
+              {todaySlots.map((item, idx) => {
+                const isPast = item.attendance === 'present';
+                const isAbsent = item.attendance === 'absent';
 
-                <div>
-                  <span
-                    className={`text-[12px] block ${
-                      idx === 1
-                        ? 'font-bold text-[#17191C] dark:text-white'
-                        : isDarkMode
-                        ? 'text-[#8E95A2]'
-                        : 'text-[#5E646F]'
-                    }`}
-                  >
-                    {item.time}
-                  </span>
-                  <h4
-                    className={`text-[15px] font-bold mt-0.5 ${
-                      isDarkMode ? 'text-white' : 'text-[#17191C]'
-                    }`}
-                  >
-                    {item.courseName}
-                  </h4>
-                  <p
-                    className={`text-[13px] mt-0.5 ${
-                      isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
-                    }`}
-                  >
-                    {item.room}
-                  </p>
-                </div>
-
-                {/* Status right icon */}
-                <div className="pt-1.5 shrink-0">
-                  {item.status === 'completed' ? (
-                    <div
-                      className={`w-6 h-6 rounded-full border flex items-center justify-center ${
-                        isDarkMode
-                          ? 'border-[#8E95A2] text-[#8E95A2]'
-                          : 'border-[#A0A5B1] text-[#A0A5B1]'
-                      }`}
-                    >
-                      <svg
-                        className="w-3.5 h-3.5"
-                        viewBox="0 0 12 12"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <polyline points="2.5 6 5 8.5 9.5 3.5" />
-                      </svg>
+                return (
+                  <div key={item.id || idx} className="relative flex items-start justify-between">
+                    {/* Timeline node */}
+                    <div className="absolute -left-[27px] top-1">
+                      {isPast ? (
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-emerald-500 bg-emerald-500/20" />
+                      ) : isAbsent ? (
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-rose-500 bg-rose-500/20" />
+                      ) : (
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-[#F36A21] bg-[#F8F9FA] dark:bg-[#121316]" />
+                      )}
                     </div>
-                  ) : (
-                    <div className="w-6 h-6 rounded-full border-2 border-[#F36A21]" />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+
+                    <div className="flex-1 pr-3">
+                      <span
+                        className={`text-[12px] block ${
+                          item.attendance === 'future'
+                            ? 'font-bold text-[#17191C] dark:text-white'
+                            : isDarkMode
+                            ? 'text-[#8E95A2]'
+                            : 'text-[#5E646F]'
+                        }`}
+                      >
+                        Slot {item.slot} ({item.timeRange})
+                      </span>
+                      <h4
+                        className={`text-[15px] font-bold mt-0.5 ${
+                          isDarkMode ? 'text-white' : 'text-[#17191C]'
+                        }`}
+                      >
+                        {item.subjectCode} - {item.subjectName}
+                      </h4>
+                      <p
+                        className={`text-[13px] mt-0.5 ${
+                          isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                        }`}
+                      >
+                        {item.room} · {item.className} · GV: {item.lecturerCode}
+                      </p>
+                    </div>
+
+                    {/* Status badge */}
+                    <div className="pt-1.5 shrink-0">
+                      {item.attendance === 'present' ? (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center space-x-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Có mặt</span>
+                        </span>
+                      ) : item.attendance === 'absent' ? (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 flex items-center space-x-1">
+                          <AlertCircle className="w-3 h-3" />
+                          <span>Vắng</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 flex items-center space-x-1">
+                          <Clock className="w-3 h-3" />
+                          <span>Chưa học</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className={`p-6 rounded-2xl border text-center space-y-2 ${
+                isDarkMode ? 'bg-[#1E2025] border-[#2A2D35]' : 'bg-white border-[#EAECF0]'
+              }`}
+            >
+              <Calendar className="w-8 h-8 text-[#F36A21] mx-auto opacity-70" />
+              <p
+                className={`text-[14px] font-semibold ${
+                  isDarkMode ? 'text-white' : 'text-[#17191C]'
+                }`}
+              >
+                Hôm nay bạn không có ca học nào
+              </p>
+              <p
+                className={`text-[12px] ${
+                  isDarkMode ? 'text-[#8E95A2]' : 'text-[#5E646F]'
+                }`}
+              >
+                {isLoggedIn
+                  ? 'Tận hưởng ngày nghỉ hoặc xem lịch tuần để chuẩn bị bài nhé!'
+                  : 'Hãy bấm nút Đồng bộ ở góc trên để kết nối dữ liệu thật từ FAP.'}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Có lịch thi Pale Orange Notice Card */}
+      {/* Có lịch thi Notice Card */}
       <div
-        onClick={() => setActiveTab('schedule')}
-        className={`rounded-2xl p-4 flex items-center justify-between cursor-pointer border transition-colors mt-6 ${
+        onClick={() => {
+          setActiveTab('schedule');
+          setActiveSubTab('exam');
+        }}
+        className={`rounded-2xl p-4 flex items-center justify-between cursor-pointer border transition-colors mt-6 active:scale-[0.99] ${
           isDarkMode
             ? 'bg-[#261C18] border-[#3D271E]'
             : 'bg-[#FFF2EB] border-[#FDE5D8]'
@@ -228,14 +379,16 @@ export const HomeScreen: React.FC = () => {
                 isDarkMode ? 'text-white' : 'text-[#17191C]'
               }`}
             >
-              Có lịch thi
+              {nextExam ? `Lịch thi: ${nextExam.subjectCode}` : 'Lịch thi học kỳ'}
             </h4>
             <p
-              className={`text-[13px] mt-0.5 ${
+              className={`text-[13px] mt-0.5 line-clamp-1 ${
                 isDarkMode ? 'text-[#E5D2C8]' : 'text-[#5E646F]'
               }`}
             >
-              18/11 · Cấu trúc dữ liệu
+              {nextExam
+                ? `${nextExam.date} · ${nextExam.subjectName} (${nextExam.room} · SBD: ${nextExam.seatNumber})`
+                : 'Chưa có lịch thi mới hoặc nhấn để kiểm tra'}
             </p>
           </div>
         </div>
